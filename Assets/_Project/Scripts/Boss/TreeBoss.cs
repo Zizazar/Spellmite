@@ -288,12 +288,15 @@ namespace Spellmite
             {
                 Transform target = Target();
                 if (target == null) return;
-                Vector3 origin = castPoint.position;
-                // Fanned left to right; the orbs home in a little, so the player has to keep moving
-                float angle = count > 1 ? Mathf.Lerp(-0.5f, 0.5f, i / (count - 1f)) * orbSpread : 0f;
-                Vector3 dir = Quaternion.AngleAxis(angle, Vector3.up) * (AimPoint(target) - origin).normalized;
-                if (orbSpell.MuzzleVfx != null) Destroy(Instantiate(orbSpell.MuzzleVfx, origin, Quaternion.LookRotation(dir)), 2f);
-                SpellProjectile.Launch(orbSpell, health, false, origin, dir);
+                if (!player.IsFlyingToHost)
+                {
+                    Vector3 origin = castPoint.position;
+                    // Fanned left to right; the orbs home in a little, so the player has to keep moving
+                    float angle = count > 1 ? Mathf.Lerp(-0.5f, 0.5f, i / (count - 1f)) * orbSpread : 0f;
+                    Vector3 dir = Quaternion.AngleAxis(angle, Vector3.up) * (AimPoint(target) - origin).normalized;
+                    if (orbSpell.MuzzleVfx != null) Destroy(Instantiate(orbSpell.MuzzleVfx, origin, Quaternion.LookRotation(dir)), 2f);
+                    SpellProjectile.Launch(orbSpell, health, false, origin, dir);
+                }
                 await UniTask.Delay(TimeSpan.FromSeconds(orbInterval), cancellationToken: token);
             }
         }

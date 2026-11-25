@@ -7,10 +7,17 @@ namespace Spellmite
     {
         [SerializeField] private float maxHealth = 100f;
 
+        private ParasiteBody parasite;
+        private bool invulnerable;
+
         public float Current { get; private set; }
         public float Max => maxHealth;
         public bool IsDead => Current <= 0f;
-        public bool Invulnerable { get; set; }
+        public bool Invulnerable
+        {
+            get => invulnerable || (parasite != null && parasite.IsFlyingToHost);
+            set => invulnerable = value;
+        }
         public float DamageTakenMultiplier { get; set; } = 1f; // set by BuffHolder
 
         // amount, knockback impulse
@@ -23,6 +30,7 @@ namespace Spellmite
 
         private void Awake()
         {
+            TryGetComponent(out parasite);
             Current = maxHealth;
         }
 

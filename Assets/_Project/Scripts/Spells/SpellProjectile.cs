@@ -8,6 +8,7 @@ namespace Spellmite
     public class SpellProjectile : MonoBehaviour
     {
         private const float HomingAngle = 60f;
+        private const float PlayerHomingTurnRate = 180f;
 
         private static readonly RaycastHit[] castBuffer = new RaycastHit[16];
         private static readonly Collider[] overlapBuffer = new Collider[32];
@@ -20,10 +21,13 @@ namespace Spellmite
         private Vector3 velocity;
         private float dieTime;
         private Collider homingTarget;
+        private Health lockedTargetHealth;
+        private float homingTurnRate;
         private GameObject vfx;
 
         // damageScale: multiplier on the spell's Damage (HostBody.DamageScale)
-        public static void Launch(SpellData spell, Health owner, bool fromPlayer, Vector3 position, Vector3 direction, float damageScale = 1f)
+        public static void Launch(SpellData spell, Health owner, bool fromPlayer, Vector3 position, Vector3 direction,
+            float damageScale = 1f, Collider target = null)
         {
             var rotation = Quaternion.LookRotation(direction);
             var projectile = new GameObject(spell.name).AddComponent<SpellProjectile>();
@@ -35,7 +39,17 @@ namespace Spellmite
             projectile.velocity = direction * spell.Speed;
             projectile.dieTime = Time.time + spell.Lifetime;
             if (spell.ProjectileVfx != null) projectile.vfx = Instantiate(spell.ProjectileVfx, position, rotation, projectile.transform);
-            if (spell.HomingTurnRate > 0f) projectile.homingTarget = projectile.FindHomingTarget();
+            projectile.homingTurnRate = spell.HomingTurnRate;
+            if (target != null)
+            {
+                projectile.homingTarget = target;
+                projectile.lockedTargetHealth = target.GetComponentInParent<Health>();
+                projectile.homingTurnRate = Mathf.Max(spell.HomingTurnRate, PlayerHomingTurnRate);
+            }
+            else if (!fromPlayer && spell.HomingTurnRate > 0f)
+            {
+                projectile.homingTarget = projectile.FindHomingTarget();
+            }
         }
 
         private void Update()
@@ -47,10 +61,16 @@ namespace Spellmite
             }
 
             float dt = Time.deltaTime;
+            if (fromPlayer && homingTarget != null &&
+                (!homingTarget.enabled || !homingTarget.gameObject.activeInHierarchy || lockedTargetHealth == null ||
+                 lockedTargetHealth.IsDead || Teams.IsPlayerSide(lockedTargetHealth)))
+            {
+                homingTarget = null;
+            }
             if (homingTarget != null)
             {
                 Vector3 toTarget = homingTarget.bounds.center - transform.position;
-                velocity = Vector3.RotateTowards(velocity, toTarget, spell.HomingTurnRate * Mathf.Deg2Rad * dt, 0f);
+                velocity = Vector3.RotateTowards(velocity, toTarget, homingTurnRate * Mathf.Deg2Rad * dt, 0f);
             }
             velocity += Vector3.down * (spell.Gravity * dt);
 
@@ -92,7 +112,7 @@ namespace Spellmite
 
         private bool CanHit(Collider col) => CanHit(col, ownerHealth, fromPlayer);
 
-        private static bool CanHit(Collider col, Health owner, bool fromPlayer)
+        internal static bool CanHit(Collider col, Health owner, bool fromPlayer)
         {
             var health = col.GetComponentInParent<Health>();
             if (health == null) return !col.isTrigger;

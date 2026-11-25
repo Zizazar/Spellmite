@@ -108,6 +108,9 @@ namespace Spellmite
         private readonly RaycastHit[] castBuffer = new RaycastHit[16];
         private readonly Collider[] overlapBuffer = new Collider[8];
 
+        internal static ParasiteBody Instance { get; private set; }
+        internal bool IsFlyingToHost => isActiveAndEnabled && State == ParasiteState.Leaping && CanLatch(leapTarget);
+
         public ParasiteState State { get; private set; }
         public HostBody Host { get; private set; }
         public HostBody AimedHost { get; private set; }
@@ -151,6 +154,13 @@ namespace Spellmite
             spawnPosition = transform.position;
             visualBaseScale = visual.localScale;
             airLeaps = maxAirLeaps;
+        }
+
+        private void OnEnable() => Instance = this;
+
+        private void OnDisable()
+        {
+            if (Instance == this) Instance = null;
         }
 
         public void SetInput(ControlInput value) => input = value;
