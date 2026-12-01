@@ -99,6 +99,7 @@ namespace Spellmite
 
         private static void Restart()
         {
+            RunAnalytics.Restart("victory_screen");
             // Both outlive the scene
             Time.timeScale = 1f;
             AudioListener.volume = 1f;

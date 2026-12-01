@@ -5,6 +5,10 @@ menu.play=Играть
 menu.quit=Выход
 menu.press_any_key=Нажмите любую клавишу, чтобы начать
 menu.language=Язык
+menu.language_and_analytics=Язык и аналитика
+menu.analytics=Настройки аналитики
+menu.analytics.allow=Отправлять данные об игре
+menu.analytics.decline=Играть без аналитики
 
 # HUD
 hud.score=Очки: {0}

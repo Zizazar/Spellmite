@@ -75,6 +75,7 @@ namespace Spellmite
             spawned.Clear();
             IsSpawning = true;
             AttackDirector.Instance.BeginStealth();
+            RunAnalytics.FloorMilestone("sm_wave_started");
 
             // Read the wave every step, so edits in the Waves window apply right away
             TowerWaves.Wave Wave() => waves.Floors[floor];
@@ -102,6 +103,7 @@ namespace Spellmite
             // sits in dies when they leave it (or it throws them off) instead of turning hostile again
             await UniTask.WaitUntil(() => AliveCount == 0, cancellationToken: token);
             AttackDirector.Instance.RaiseAlarm();
+            RunAnalytics.FloorMilestone("sm_wave_cleared");
             foreach (var enemy in spawned)
             {
                 if (enemy != null && enemy.TryGetComponent(out HostBody host) && host.IsPossessed) KillOnRelease(host, token).Forget();

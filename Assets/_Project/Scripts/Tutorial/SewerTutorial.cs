@@ -63,6 +63,7 @@ namespace Spellmite
         private string leapKey;
         private string castKey;
         private bool hintShown;
+        private bool falling;
         private int shownDone = -1;
         private bool? shownLeave;
 
@@ -99,6 +100,8 @@ namespace Spellmite
 
         private void Update()
         {
+            if (!PauseMenu.IsPaused && Time.timeScale > 0f && Application.isFocused && !parasite.IsRespawning)
+                RunAnalytics.TickTutorial(Time.unscaledDeltaTime);
             CheckFall();
             HostBody host = parasite.IsHosted ? parasite.Host : null;
 
@@ -122,8 +125,9 @@ namespace Spellmite
             }
         }
 
-        private void SetStep(Step value)
+        private void SetStep(Step value, bool completedPrevious = true)
         {
+            if (value != Step.Possess) RunAnalytics.AdvanceTutorial(value.ToString(), completedPrevious);
             step = value;
             shownDone = -1;
             shownLeave = null;
@@ -148,7 +152,14 @@ namespace Spellmite
 
         private void CheckFall()
         {
-            if (parasite.Health.IsDead || parasite.ActiveBody.position.y > fallHeight) return;
+            if (parasite.Health.IsDead) return;
+            if (parasite.ActiveBody.position.y > fallHeight)
+            {
+                falling = false;
+                return;
+            }
+            if (!falling) RunAnalytics.TutorialFall();
+            falling = true;
 
             if (corridorBody != null)
             {
@@ -198,7 +209,7 @@ namespace Spellmite
                 WalkAway(corridorBody, destroyCancellationToken).Forget();
                 corridorBody = null;
             }
-            SetStep(Step.Fight);
+            SetStep(Step.Fight, step == Step.CrossChasm);
         }
 
         // Like a tower wave: possessed counts as beaten
@@ -246,6 +257,7 @@ namespace Spellmite
                 Sleep(roomBodies[i]);
             }
             SetStep(Step.Possess);
+            RunAnalytics.TutorialRoomRestarted();
         }
 
         // The corridor body isn't needed any more: it walks off into the dark side passage and is gone
@@ -278,6 +290,7 @@ namespace Spellmite
         {
             resistanceHint.SetKey("tutorial.hint.resist", leapKey);
             resistanceHint.gameObject.SetActive(true);
+            RunAnalytics.ResistanceHintShown();
             Time.timeScale = slowMotionScale;
             float end = Time.unscaledTime + slowMotionTime;
             await UniTask.WaitUntil(() => Time.unscaledTime >= end || parasite.Host != host, cancellationToken: token);
@@ -303,6 +316,7 @@ namespace Spellmite
                 enabled = false;
                 Time.timeScale = 1f;
                 parasite.Thief.CarryToNextScene();
+                RunAnalytics.FinishTutorial();
                 SceneManager.LoadScene(nextScene);
             }
         }

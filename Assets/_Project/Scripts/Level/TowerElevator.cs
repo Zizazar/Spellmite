@@ -29,11 +29,13 @@ namespace Spellmite
         private int currentFloor;
         private float standTime;
         private bool moving;
+        private bool falling;
 
         // Read by the HUD
         public int CurrentFloor => currentFloor;
         public int FloorCount => floorHeights.Length;
         public bool IsCurrentFloorCleared => IsFloorCleared(currentFloor);
+        internal int FloorIndexAt(float worldY) => FloorOf(worldY);
 
         private void Start()
         {
@@ -46,6 +48,7 @@ namespace Spellmite
 #if UNITY_EDITOR
             if (currentFloor > 0 && player != null) PutPlayerOnPlatform();
 #endif
+            RunAnalytics.EnterTower(currentFloor, player != null ? player.Thief.StolenSpell : null);
         }
 
 #if UNITY_EDITOR
@@ -103,7 +106,13 @@ namespace Spellmite
             if (parasiteHealth.IsDead) return;
 
             Transform body = player.ActiveBody;
-            if (body.position.y > transform.position.y + floorHeights[currentFloor] - fallDepth) return;
+            if (body.position.y > transform.position.y + floorHeights[currentFloor] - fallDepth)
+            {
+                falling = false;
+                return;
+            }
+            if (!falling) RunAnalytics.TowerFall();
+            falling = true;
 
             player.SetSpawnPoint(platform.position + transform.up);
             if (player.IsHosted && player.Host != null)
@@ -123,6 +132,7 @@ namespace Spellmite
         {
             moving = true;
             standTime = 0f;
+            RunAnalytics.FloorMilestone("sm_lift_departed");
             // A body taken up on the lift fights again, also on the boss floor, which has no wave to end: LMB swings, 1-4 cast
             if (player.Host != null) player.Host.Devourable = false;
             UpdateFloors(currentFloor, floor);
@@ -148,6 +158,7 @@ namespace Spellmite
             // Dying on this floor must not send the player back down to the first one
             player.SetSpawnPoint(platform.position + transform.up);
             moving = false;
+            RunAnalytics.ArriveOnFloor(currentFloor);
         }
 
         private void Carry(float delta)

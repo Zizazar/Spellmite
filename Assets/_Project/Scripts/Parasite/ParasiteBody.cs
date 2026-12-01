@@ -116,6 +116,7 @@ namespace Spellmite
         public HostBody AimedHost { get; private set; }
         public Health Health => health;
         public SpellThief Thief => thief;
+        internal bool IsRespawning { get; private set; }
         public Vector3 Velocity => velocity;
         public bool IsOnSurface => State == ParasiteState.Free && onSurface;
         // On a floor, not a wall (RunStats: touching one ends a chain of possessions)
@@ -174,7 +175,7 @@ namespace Spellmite
             if (health.IsDead || host == null || host.IsPossessed) return;
             if (IsHosted) ReleaseHost();
             transform.position = host.LatchPoint.position;
-            BeginLatch(host);
+            BeginLatch(host, recovery: true);
         }
 
         private void Update()
@@ -260,7 +261,11 @@ namespace Spellmite
             float until = Time.time + inputBuffer;
             if (input.JumpPressed) jumpBufferedUntil = until;
             if (input.AttackPressed) biteBufferedUntil = until;
-            if (input.LeapPressed) leapBufferedUntil = until;
+            if (input.LeapPressed)
+            {
+                RunAnalytics.LeapAttempt();
+                leapBufferedUntil = until;
+            }
         }
 
         private bool JumpBuffered => Time.time <= jumpBufferedUntil;
@@ -692,7 +697,7 @@ namespace Spellmite
 
         // ---------- Hosted ----------
 
-        private void BeginLatch(HostBody host)
+        private void BeginLatch(HostBody host, bool recovery = false)
         {
             State = ParasiteState.Latching;
             Host = host;
@@ -706,6 +711,7 @@ namespace Spellmite
             host.Possess();
             if (latchVfx != null) Destroy(Instantiate(latchVfx, host.LatchPoint.position, host.LatchPoint.rotation), 3f);
             Punch(new Vector3(0.45f, -0.35f, 0.45f));
+            RunAnalytics.Possessed(recovery);
             Latched?.Invoke();
         }
 
@@ -713,6 +719,7 @@ namespace Spellmite
         {
             if (Host == null || Host.Health.IsDead)
             {
+                RunAnalytics.BodyDeathExit();
                 Eject();
                 return;
             }
@@ -748,6 +755,7 @@ namespace Spellmite
         // Manual exit: a leap out of the body towards where the camera looks. Can chain straight into the next host.
         private void ExitHost()
         {
+            RunAnalytics.VoluntaryExit();
             HostBody host = ReleaseHost();
             var target = FindLeapTarget(input.AimOrigin, input.Aim, host, out _);
             Vector3 exitVelocity = input.Aim.normalized * exitSpeed + Vector3.up * exitUpSpeed + host.Velocity * 0.5f;
@@ -767,6 +775,7 @@ namespace Spellmite
         // Control ran out: a beat the player can't miss. The host jerks, the camera shakes, time nearly stops for a moment
         private void ThrowOff()
         {
+            RunAnalytics.ResistanceExit();
             HostBody host = Host;
             Eject();
             host.Flinch();
@@ -851,11 +860,16 @@ namespace Spellmite
             Punch(new Vector3(0.4f, -0.4f, 0.4f));
         }
 
-        private void OnDied() => Respawn().Forget();
+        private void OnDied()
+        {
+            RunAnalytics.ParasiteDied();
+            Respawn().Forget();
+        }
 
         // With a DeathTransition in the scene the move happens under its black, so the player never sees the teleport
         private async UniTaskVoid Respawn()
         {
+            IsRespawning = true;
             State = ParasiteState.Free;
             velocity = Vector3.zero;
             onSurface = false;
@@ -882,9 +896,12 @@ namespace Spellmite
             visual.localScale = visualBaseScale;
             visual.gameObject.SetActive(true);
 
-            if (transition == null) return;
-            await transition.Reveal().AttachExternalCancellation(destroyCancellationToken);
-            Punch(new Vector3(0.5f, 0.5f, 0.5f));
+            if (transition != null)
+            {
+                await transition.Reveal().AttachExternalCancellation(destroyCancellationToken);
+                Punch(new Vector3(0.5f, 0.5f, 0.5f));
+            }
+            IsRespawning = false;
         }
 
         private void OnDrawGizmosSelected()

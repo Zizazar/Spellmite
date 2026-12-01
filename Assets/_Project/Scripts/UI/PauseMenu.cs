@@ -116,6 +116,7 @@ namespace Spellmite
 
         private void Restart()
         {
+            RunAnalytics.Restart("pause_menu");
             PlayerPrefs.Save();
             // Both outlive the scene
             Time.timeScale = 1f;

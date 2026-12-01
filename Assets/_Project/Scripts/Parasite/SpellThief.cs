@@ -65,6 +65,7 @@ namespace Spellmite
             DevourCaster = host != null ? host.GetComponent<SpellCaster>() : null;
             chosenSlot = FirstSpellSlot(DevourCaster);
             DevourTarget = chosenSlot >= 0 ? host : null;
+            if (DevourTarget != null) RunAnalytics.DevourAvailable(DevourCaster);
         }
 
         private static int FirstSpellSlot(SpellCaster caster)
@@ -105,6 +106,7 @@ namespace Spellmite
 
             StolenSpell = spell;
             readyTime = 0f;
+            RunAnalytics.SpellStolen(spell);
             foreach (var vfx in finishVfx) PlayVfx(vfx, host.Center);
             BodyCamera.ShakeThrownOff();
             SpellStolen?.Invoke();

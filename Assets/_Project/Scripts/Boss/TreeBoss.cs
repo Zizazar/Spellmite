@@ -128,6 +128,9 @@ namespace Spellmite
         private Attack? nextAttack;
         private float beamSign = 1f;
         private bool started;
+        private int bossFloorNumber;
+        private bool firstSkeletonPossessed;
+        private bool firstPlayerHit;
 
         // Read by the boss bar and the HUD
         public string NameKey => nameKey;
@@ -163,10 +166,16 @@ namespace Spellmite
         private void Start()
         {
             player = FindAnyObjectByType<ParasiteBody>();
+            var elevator = FindAnyObjectByType<TowerElevator>();
+            if (elevator != null) bossFloorNumber = elevator.FloorIndexAt(transform.position.y) + 1;
+            if (player != null) player.Latched += OnPlayerLatched;
+            Health.AnyHurtByPlayer += OnPlayerDamagedBoss;
         }
 
         private void OnDestroy()
         {
+            if (player != null) player.Latched -= OnPlayerLatched;
+            Health.AnyHurtByPlayer -= OnPlayerDamagedBoss;
             fightCts?.Cancel();
             fightCts?.Dispose();
         }
@@ -189,6 +198,7 @@ namespace Spellmite
         private async UniTaskVoid Fight(CancellationToken token)
         {
             IsFightActive = true;
+            RunAnalytics.BossStarted(bossFloorNumber);
             KeepSkeletons(token).Forget();
             await Roar(introDuration, token);
 
@@ -199,6 +209,7 @@ namespace Spellmite
                 if (phase > phaseIndex)
                 {
                     bool hadBeam = CurrentPhase.Beam;
+                    RunAnalytics.BossPhaseChanged(phaseIndex, phase);
                     phaseIndex = phase;
                     if (CurrentPhase.Beam && !hadBeam) nextAttack = Attack.Beam;
                     await Roar(phaseRoarDuration, token);
@@ -509,6 +520,20 @@ namespace Spellmite
 
         // ---------- Hits and death ----------
 
+        private void OnPlayerLatched()
+        {
+            if (firstSkeletonPossessed || !IsFightActive || !skeletons.Contains(player.Host)) return;
+            firstSkeletonPossessed = true;
+            RunAnalytics.BossMilestone("sm_boss_first_skeleton", bossFloorNumber);
+        }
+
+        private void OnPlayerDamagedBoss(Health target, float amount, bool overTime)
+        {
+            if (firstPlayerHit || target != health) return;
+            firstPlayerHit = true;
+            RunAnalytics.BossMilestone("sm_boss_first_damage", bossFloorNumber);
+        }
+
         private void OnDamaged(float amount, Vector3 impulse)
         {
             if (flashRenderers == null || flashRenderers.Length == 0) return;
@@ -529,6 +554,7 @@ namespace Spellmite
         {
             DefeatTime = Time.timeSinceLevelLoad;
             IsFightActive = false;
+            RunAnalytics.BossWon(bossFloorNumber, DefeatTime);
             fightCts?.Cancel();
             foreach (var host in skeletons)
             {

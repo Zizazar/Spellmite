@@ -307,6 +307,7 @@ namespace Spellmite
         {
             if (health.IsDead || IsStunned || caster == null || caster.IsCasting) return false;
             SnapToAim();
+            RunAnalytics.StolenSpellCast(spell);
             caster.CastUnslotted(spell, castTimeScale);
             PlayCast();
             MarkAction();

@@ -38,12 +38,17 @@ namespace Spellmite
         [SerializeField] private float fadeTime = 0.4f;
 
         private readonly Dictionary<string, Button> languageButtons = new();
+        private Button analyticsSettingsButton;
+        private Button allowAnalyticsButton;
+        private Button declineAnalyticsButton;
         private InputActionMap playerActions;
         private bool waitingForKey;
+        private bool menuEventRecorded;
         private float acceptKeysTime;
 
         private void Start()
         {
+            RunAnalytics.BeginMenu();
             // Nothing moves the parasite or turns the camera until the flight is over
             playerBrain.enabled = false;
             playerActions = InputSystem.actions.FindActionMap("Player", true);
@@ -52,25 +57,34 @@ namespace Spellmite
 
             foreach (string code in Loc.Languages)
             {
-                Button button = Instantiate(languageButtonTemplate, languageButtonTemplate.transform.parent);
-                button.GetComponentInChildren<TMP_Text>().text = Loc.DisplayName(code); // noloc
-                button.gameObject.SetActive(true);
-                button.onClick.AddListener(() => ChooseLanguage(code));
-                languageButtons[code] = button;
+                languageButtons[code] = MakeMenuButton(Loc.DisplayName(code), () => ChooseLanguage(code));
             }
+            analyticsSettingsButton = MakeMenuButton(Loc.T("menu.analytics"), ShowAnalyticsChoice);
+            allowAnalyticsButton = MakeMenuButton(Loc.T("menu.analytics.allow"), () => ChooseAnalytics(true));
+            declineAnalyticsButton = MakeMenuButton(Loc.T("menu.analytics.decline"), () => ChooseAnalytics(false));
             languageButtonTemplate.gameObject.SetActive(false);
+            changeLanguageButton.GetComponentInChildren<LocText>().SetKey("menu.language_and_analytics");
             changeLanguageButton.onClick.AddListener(ShowLanguages);
             Tween.Alpha(pressAnyKey, 0.25f, 0.9f, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo);
 
             languagePanel.alpha = startPanel.alpha = 0f;
-            if (PlayerPrefs.HasKey(LanguagePrefsKey)) ShowStart();
+            if (PlayerPrefs.HasKey(LanguagePrefsKey)) ContinueToStart();
             else ShowLanguages();
+        }
+
+        private Button MakeMenuButton(string label, UnityEngine.Events.UnityAction click)
+        {
+            Button button = Instantiate(languageButtonTemplate, languageButtonTemplate.transform.parent);
+            button.GetComponentInChildren<TMP_Text>(true).text = label; // noloc
+            button.onClick.AddListener(click);
+            return button;
         }
 
         private void Update()
         {
-            if (waitingForKey && Time.unscaledTime >= acceptKeysTime && AnyKeyPressed())
-                StartGame(destroyCancellationToken).Forget();
+            if (!waitingForKey || Time.unscaledTime < acceptKeysTime) return;
+            if (!menuEventRecorded) menuEventRecorded = RunAnalytics.MenuReady();
+            if (AnyKeyPressed()) StartGame(destroyCancellationToken).Forget();
         }
 
         private void ShowLanguages()
@@ -78,13 +92,44 @@ namespace Spellmite
             waitingForKey = false;
             Fade(startPanel, false);
             Fade(languagePanel, true);
+            foreach (Button button in languageButtons.Values) button.gameObject.SetActive(true);
+            analyticsSettingsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.analytics");
+            analyticsSettingsButton.gameObject.SetActive(RunAnalytics.HasConsentChoice);
+            allowAnalyticsButton.gameObject.SetActive(false);
+            declineAnalyticsButton.gameObject.SetActive(false);
             // Keyboard and gamepad start on the current language
-            EventSystem.current.SetSelectedGameObject(languageButtons.TryGetValue(Loc.Language, out Button button) ? button.gameObject : null);
+            EventSystem.current.SetSelectedGameObject(languageButtons.TryGetValue(Loc.Language, out Button currentButton) ? currentButton.gameObject : null);
         }
 
         private void ChooseLanguage(string code)
         {
             Loc.Language = code; // saved to PlayerPrefs
+            ContinueToStart();
+        }
+
+        private void ContinueToStart()
+        {
+            if (RunAnalytics.HasConsentChoice) ShowStart();
+            else ShowAnalyticsChoice();
+        }
+
+        private void ShowAnalyticsChoice()
+        {
+            waitingForKey = false;
+            Fade(startPanel, false);
+            Fade(languagePanel, true);
+            foreach (Button button in languageButtons.Values) button.gameObject.SetActive(false);
+            analyticsSettingsButton.gameObject.SetActive(false);
+            allowAnalyticsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.analytics.allow");
+            declineAnalyticsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.analytics.decline");
+            allowAnalyticsButton.gameObject.SetActive(true);
+            declineAnalyticsButton.gameObject.SetActive(true);
+            EventSystem.current.SetSelectedGameObject(declineAnalyticsButton.gameObject);
+        }
+
+        private void ChooseAnalytics(bool allowed)
+        {
+            RunAnalytics.SetConsent(allowed);
             ShowStart();
         }
 
@@ -122,6 +167,7 @@ namespace Spellmite
 
             playerActions.Enable();
             playerBrain.enabled = true;
+            RunAnalytics.ControlReady();
             Destroy(gameObject);
         }
 
