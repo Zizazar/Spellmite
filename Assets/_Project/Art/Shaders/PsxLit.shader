@@ -24,6 +24,9 @@ Shader "Spellmite/PSX Lit"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
         [Toggle(_CAMERA_FADE)] _CameraFade("Camera Fade: near it and in front of the player (characters)", Float) = 0
         _CameraFadeRange("Camera Fade: gone at X m, solid at Y m", Vector) = (1, 4, 0, 0)
+        [HideInInspector] _DissolveAmount("Dissolve Amount", Range(0, 1)) = 0
+        [HideInInspector] _DissolveWave("Dissolve Direction and Offset", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _DissolveWind("Dissolve Displacement and Edge Width", Vector) = (0, 0, 0, 0.04)
     }
 
     SubShader
@@ -45,7 +48,12 @@ Shader "Spellmite/PSX Lit"
             half _RimPower;
             half _Cutoff;
             float4 _CameraFadeRange;
+            float _DissolveAmount;
+            float4 _DissolveWave;
+            float4 _DissolveWind;
         CBUFFER_END
+
+        #include "AshDissolve.hlsl"
 
         // Set by PsxCamera right before each camera renders; zero for other cameras.
         float2 _PsxSnapResolution;
@@ -136,6 +144,7 @@ Shader "Spellmite/PSX Lit"
             float4 positionOS : POSITION;
             float3 normalOS : NORMAL;
             float2 uv : TEXCOORD0;
+            float3 dissolvePosition : TEXCOORD3;
         };
 
         struct DepthVaryings
@@ -145,16 +154,18 @@ Shader "Spellmite/PSX Lit"
             float3 affineUV : TEXCOORD1;
             half3 normalWS : TEXCOORD2;
             float3 positionWS : TEXCOORD3;
+            float3 dissolvePosition : TEXCOORD4;
         };
 
         DepthVaryings PsxDepthVertex(DepthAttributes input)
         {
             DepthVaryings output;
-            output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+            output.positionWS = TransformObjectToWorld(input.positionOS.xyz) + AshDisplacement(input.dissolvePosition);
             output.positionCS = PsxSnap(TransformWorldToHClip(output.positionWS));
             output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
             output.affineUV = PsxAffineUV(output.uv, output.positionCS);
             output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+            output.dissolvePosition = input.dissolvePosition;
             return output;
         }
         ENDHLSL
@@ -191,6 +202,7 @@ Shader "Spellmite/PSX Lit"
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
                 half4 color : COLOR;
+                float3 dissolvePosition : TEXCOORD3;
             };
 
             struct Varyings
@@ -204,18 +216,21 @@ Shader "Spellmite/PSX Lit"
                 half fogFactor : TEXCOORD5;
                 half3 color : TEXCOORD6;
                 half3 rim : TEXCOORD7;         // Gouraud fresnel glow, keeps the silhouette readable
+                float3 dissolvePosition : TEXCOORD8;
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
+                float3 displacement = AshDisplacement(input.dissolvePosition);
+                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz + TransformWorldToObjectDir(displacement, false));
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 
                 output.positionCS = PsxSnap(position.positionCS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.affineUV = PsxAffineUV(output.uv, output.positionCS);
                 output.positionWS = position.positionWS;
+                output.dissolvePosition = input.dissolvePosition;
 
                 Light mainLight = GetMainLight();
                 output.mainLight = mainLight.color * (mainLight.distanceAttenuation * saturate(dot(normalWS, mainLight.direction)));
@@ -260,6 +275,7 @@ Shader "Spellmite/PSX Lit"
                 half4 albedo = PsxSampleBase(uv);
                 PsxAlphaClip(albedo.a);
                 PsxCameraFade(input.positionWS, input.positionCS.xy);
+                float dissolveDistance = AshClip(input.dissolvePosition);
 
                 half shadow = 1;
                 #if !defined(_RECEIVE_SHADOWS_OFF)
@@ -267,6 +283,8 @@ Shader "Spellmite/PSX Lit"
                 #endif
 
                 half3 color = albedo.rgb * input.color * (input.mainLight * shadow + input.otherLight) + PsxSampleEmission(uv) + input.rim;
+                half3 charred = half3(0.035, 0.032, 0.030) + albedo.rgb * 0.025;
+                color = lerp(charred, color, smoothstep(0.0, _DissolveWind.w, dissolveDistance));
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);
             }
@@ -300,13 +318,14 @@ Shader "Spellmite/PSX Lit"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float3 dissolvePosition : TEXCOORD1;
             };
 
             // No snapping here: the shadow map is rendered from the light, not from the PSX camera.
             Varyings Vert(DepthAttributes input)
             {
                 Varyings output;
-                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz) + AshDisplacement(input.dissolvePosition);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
                     float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -315,12 +334,14 @@ Shader "Spellmite/PSX Lit"
                 #endif
                 output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.dissolvePosition = input.dissolvePosition;
                 return output;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 PsxAlphaClip(PsxSampleBase(input.uv).a);
+                AshClip(input.dissolvePosition);
                 return 0;
             }
             ENDHLSL
@@ -347,6 +368,7 @@ Shader "Spellmite/PSX Lit"
             {
                 PsxAlphaClip(PsxSampleBase(PsxResolveUV(input.uv, input.affineUV)).a);
                 PsxCameraFade(input.positionWS, input.positionCS.xy);
+                AshClip(input.dissolvePosition);
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -372,6 +394,7 @@ Shader "Spellmite/PSX Lit"
             {
                 PsxAlphaClip(PsxSampleBase(PsxResolveUV(input.uv, input.affineUV)).a);
                 PsxCameraFade(input.positionWS, input.positionCS.xy);
+                AshClip(input.dissolvePosition);
                 return half4(NormalizeNormalPerPixel(input.normalWS), 0);
             }
             ENDHLSL

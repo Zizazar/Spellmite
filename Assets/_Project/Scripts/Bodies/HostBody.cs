@@ -89,7 +89,7 @@ namespace Spellmite
         public Vector3 Velocity => velocity;
         public Vector3 AimDirection => input.Aim;
         public Vector3 AimOrigin => input.AimOrigin;
-        public Vector3 Center => controller.bounds.center;
+        public Vector3 Center => controller.enabled ? controller.bounds.center : transform.TransformPoint(controller.center);
         public Bounds Bounds => controller.bounds;
         public bool IsGrounded => controller.isGrounded;
         public bool IsPossessed { get; private set; }
@@ -202,6 +202,7 @@ namespace Spellmite
 
         private void Update()
         {
+            if (!controller.enabled) return;
             float dt = Time.deltaTime;
             bool canAct = !health.IsDead && !IsStunned;
 
@@ -383,6 +384,7 @@ namespace Spellmite
         private void OnDied()
         {
             input = default;
+            if (TryGetComponent(out EnemyAshDeath ashDeath) && ashDeath.TryBegin(velocity)) return;
             if (animator != null)
             {
                 animator.SetTrigger(DeathHash);

@@ -106,7 +106,12 @@ namespace Spellmite
         }
 
         private void OnEnable() => All.Add(this);
-        private void OnDisable() => All.Remove(this);
+        private void OnDisable()
+        {
+            All.Remove(this);
+            if (aimRing != null) aimRing.enabled = false;
+            if (AttackDirector.Instance != null) AttackDirector.Instance.Release(this);
+        }
 
         // Where it wanders until the alarm; it walks there first
         public void SetHome(Vector3 position)
