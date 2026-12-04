@@ -38,9 +38,6 @@ namespace Spellmite
         [SerializeField] private float fadeTime = 0.4f;
 
         private readonly Dictionary<string, Button> languageButtons = new();
-        private Button analyticsSettingsButton;
-        private Button allowAnalyticsButton;
-        private Button declineAnalyticsButton;
         private InputActionMap playerActions;
         private bool waitingForKey;
         private bool menuEventRecorded;
@@ -59,16 +56,12 @@ namespace Spellmite
             {
                 languageButtons[code] = MakeMenuButton(Loc.DisplayName(code), () => ChooseLanguage(code));
             }
-            analyticsSettingsButton = MakeMenuButton(Loc.T("menu.analytics"), ShowAnalyticsChoice);
-            allowAnalyticsButton = MakeMenuButton(Loc.T("menu.analytics.allow"), () => ChooseAnalytics(true));
-            declineAnalyticsButton = MakeMenuButton(Loc.T("menu.analytics.decline"), () => ChooseAnalytics(false));
             languageButtonTemplate.gameObject.SetActive(false);
-            changeLanguageButton.GetComponentInChildren<LocText>().SetKey("menu.language_and_analytics");
             changeLanguageButton.onClick.AddListener(ShowLanguages);
             Tween.Alpha(pressAnyKey, 0.25f, 0.9f, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo);
 
             languagePanel.alpha = startPanel.alpha = 0f;
-            if (PlayerPrefs.HasKey(LanguagePrefsKey)) ContinueToStart();
+            if (PlayerPrefs.HasKey(LanguagePrefsKey)) ShowStart();
             else ShowLanguages();
         }
 
@@ -93,10 +86,6 @@ namespace Spellmite
             Fade(startPanel, false);
             Fade(languagePanel, true);
             foreach (Button button in languageButtons.Values) button.gameObject.SetActive(true);
-            analyticsSettingsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.analytics");
-            analyticsSettingsButton.gameObject.SetActive(RunAnalytics.HasConsentChoice);
-            allowAnalyticsButton.gameObject.SetActive(false);
-            declineAnalyticsButton.gameObject.SetActive(false);
             // Keyboard and gamepad start on the current language
             EventSystem.current.SetSelectedGameObject(languageButtons.TryGetValue(Loc.Language, out Button currentButton) ? currentButton.gameObject : null);
         }
@@ -104,32 +93,6 @@ namespace Spellmite
         private void ChooseLanguage(string code)
         {
             Loc.Language = code; // saved to PlayerPrefs
-            ContinueToStart();
-        }
-
-        private void ContinueToStart()
-        {
-            if (RunAnalytics.HasConsentChoice) ShowStart();
-            else ShowAnalyticsChoice();
-        }
-
-        private void ShowAnalyticsChoice()
-        {
-            waitingForKey = false;
-            Fade(startPanel, false);
-            Fade(languagePanel, true);
-            foreach (Button button in languageButtons.Values) button.gameObject.SetActive(false);
-            analyticsSettingsButton.gameObject.SetActive(false);
-            allowAnalyticsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.analytics.allow");
-            declineAnalyticsButton.GetComponentInChildren<TMP_Text>(true).text = Loc.T("menu.analytics.decline");
-            allowAnalyticsButton.gameObject.SetActive(true);
-            declineAnalyticsButton.gameObject.SetActive(true);
-            EventSystem.current.SetSelectedGameObject(declineAnalyticsButton.gameObject);
-        }
-
-        private void ChooseAnalytics(bool allowed)
-        {
-            RunAnalytics.SetConsent(allowed);
             ShowStart();
         }
 

@@ -12,7 +12,6 @@ namespace Spellmite
 {
     internal static class RunAnalytics
     {
-        private const string ConsentKey = "analytics.consent";
         private const string Tutorial = "tutorial";
         private const string TowerFloor = "tower_floor";
         private const string Boss = "boss";
@@ -46,8 +45,6 @@ namespace Spellmite
             public int Deaths, Falls;
         }
 
-        internal static bool HasConsentChoice => PlayerPrefs.HasKey(ConsentKey);
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
@@ -59,28 +56,13 @@ namespace Spellmite
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void RestoreConsent()
+        private static void EnableAnalytics()
         {
-            if (HasConsentChoice) ApplyConsent(PlayerPrefs.GetInt(ConsentKey) == 1);
-        }
-
-        internal static void SetConsent(bool granted)
-        {
-            PlayerPrefs.SetInt(ConsentKey, granted ? 1 : 0);
-            PlayerPrefs.Save();
-            ApplyConsent(granted);
-        }
-
-        private static void ApplyConsent(bool granted)
-        {
-            if (granted && !allowed && ready)
-                nextFlushAt = Time.realtimeSinceStartupAsDouble + FlushSpacingSeconds;
-            allowed = granted;
+            allowed = true;
             ConsentState consent = EndUserConsent.GetConsentState();
-            consent.AnalyticsIntent = granted ? ConsentStatus.Granted : ConsentStatus.Denied;
+            consent.AnalyticsIntent = ConsentStatus.Granted;
             EndUserConsent.SetConsentState(consent);
-            if (!allowed) pending.Clear();
-            else if (!initializing && !ready) Initialize().Forget();
+            Initialize().Forget();
         }
 
         private static async UniTaskVoid Initialize()

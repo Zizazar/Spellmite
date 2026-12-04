@@ -5,10 +5,6 @@ menu.play=Play
 menu.quit=Quit
 menu.press_any_key=Press any key to start
 menu.language=Language
-menu.language_and_analytics=Language & analytics
-menu.analytics=Analytics settings
-menu.analytics.allow=Share gameplay analytics
-menu.analytics.decline=Play without analytics
 
 # HUD
 hud.score=Score: {0}
