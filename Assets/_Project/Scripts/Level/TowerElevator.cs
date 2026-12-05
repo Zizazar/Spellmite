@@ -30,16 +30,19 @@ namespace Spellmite
         private float standTime;
         private bool moving;
         private bool falling;
+        private LiftActivationEffects activationEffects;
 
         // Read by the HUD
         public int CurrentFloor => currentFloor;
         public int FloorCount => floorHeights.Length;
         public bool IsCurrentFloorCleared => IsFloorCleared(currentFloor);
+        internal Transform Platform => platform;
         internal int FloorIndexAt(float worldY) => FloorOf(worldY);
 
         private void Start()
         {
             player = FindAnyObjectByType<ParasiteBody>();
+            activationEffects = GetComponent<LiftActivationEffects>();
 #if UNITY_EDITOR
             currentFloor = Mathf.Clamp(Cheats.StartFloor, 0, floorHeights.Length - 1);
 #endif
@@ -76,7 +79,13 @@ namespace Spellmite
             CheckFall();
 
             bool cleared = IsFloorCleared(currentFloor);
+            bool canDepart = cleared && currentFloor < floorHeights.Length - 1;
             if (statusLight != null) statusLight.color = cleared ? readyColor : lockedColor;
+            if (activationEffects != null)
+            {
+                if (canDepart) activationEffects.Activate();
+                else activationEffects.Deactivate();
+            }
 
             Transform body = player.ActiveBody;
             if (!IsOnPlatform(body))
@@ -88,7 +97,7 @@ namespace Spellmite
                 return;
             }
 
-            if (!cleared || currentFloor >= floorHeights.Length - 1)
+            if (!canDepart)
             {
                 standTime = 0f;
                 return;
@@ -131,6 +140,7 @@ namespace Spellmite
         private async UniTaskVoid RideTo(int floor)
         {
             moving = true;
+            if (activationEffects != null) activationEffects.Deactivate();
             standTime = 0f;
             RunAnalytics.FloorMilestone("sm_lift_departed");
             // A body taken up on the lift fights again, also on the boss floor, which has no wave to end: LMB swings, 1-4 cast

@@ -10091,6 +10091,66 @@ PrefabInstance:
       propertyPath: m_LocalPosition.x
       value: 6.35
       objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: dustSpeed
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: beamHeight
+      value: 11.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: beamRadius
+      value: 3.12
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: beamOpacity
+      value: 0.082
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: dustColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: dustColor.g
+      value: 0.8726415
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: dustColor.r
+      value: 0.94356275
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: dustDensity
+      value: 23.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: lightColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: lightColor.g
+      value: 0.86540484
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: lightColor.r
+      value: 0.8509804
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: spotIntensity
+      value: 21.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: surfaceOffset
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: pointIntensity
+      value: 1.34
+      objectReference: {fileID: 0}
+    - target: {fileID: 3667544641644724598, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
+      propertyPath: previewInEditMode
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3677830088781635044, guid: dc998a1b1f55f994dbd4ccb369d0397a, type: 3}
       propertyPath: m_LocalScale.x
       value: 3
@@ -12117,6 +12177,18 @@ PrefabInstance:
     - target: {fileID: 6495479564545800387, guid: 48e9012fe7c0d804c871ed162f5e9980, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 6549916938571571217, guid: 48e9012fe7c0d804c871ed162f5e9980, type: 3}
+      propertyPath: flashColor.b
+      value: 0.09985249
+      objectReference: {fileID: 0}
+    - target: {fileID: 6549916938571571217, guid: 48e9012fe7c0d804c871ed162f5e9980, type: 3}
+      propertyPath: flashColor.g
+      value: 0.09643112
+      objectReference: {fileID: 0}
+    - target: {fileID: 6549916938571571217, guid: 48e9012fe7c0d804c871ed162f5e9980, type: 3}
+      propertyPath: flashColor.r
+      value: 0.103773594
       objectReference: {fileID: 0}
     - target: {fileID: 6982687853486966015, guid: 48e9012fe7c0d804c871ed162f5e9980, type: 3}
       propertyPath: m_SizeDelta.x
