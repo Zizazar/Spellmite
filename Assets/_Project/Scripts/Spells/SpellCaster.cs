@@ -26,6 +26,10 @@ namespace Spellmite
         public int SlotCount => spells.Count;
         public bool IsCasting { get; private set; }
 
+        internal Transform PracticeEffects { get; set; }
+        internal event Action<float> SpellFired;
+        internal event Action<Health> SpellHit;
+
         private void Awake()
         {
             body = GetComponent<HostBody>();
@@ -107,11 +111,13 @@ namespace Spellmite
                 ParasiteBody.Instance != null && ParasiteBody.Instance.IsFlyingToHost) return;
 
             if (slot >= 0) readyTimes[slot] = Time.time + spell.Cooldown;
+            float before = body.Resistance01;
             if (body.IsPossessed)
             {
                 body.DrainResistance(spell.ResistanceCost);
                 BodyCamera.Kick(spell.CameraKick);
             }
+            SpellFired?.Invoke(before - body.Resistance01);
             if (spell.SelfBuff != null && buffs != null) buffs.Apply(spell.SelfBuff);
 
             switch (spell.Kind)
@@ -120,8 +126,8 @@ namespace Spellmite
                     FireProjectiles(spell);
                     break;
                 case SpellKind.Nova:
-                    if (spell.AreaVfx != null) Destroy(Instantiate(spell.AreaVfx, transform.position, Quaternion.identity), 5f);
-                    SpellProjectile.DamageArea(spell, body.Health, body.IsPossessed, body.Center, body.SpellDamageScale);
+                    if (spell.AreaVfx != null) Destroy(Instantiate(spell.AreaVfx, transform.position, Quaternion.identity, PracticeEffects), 5f);
+                    SpellProjectile.DamageArea(spell, body.Health, body.IsPossessed, body.Center, body.SpellDamageScale, SpellHit);
                     break;
                 case SpellKind.Barrage:
                     Barrage(spell, GroundPoint(AimPoint()), body.IsPossessed, body.SpellDamageScale, destroyCancellationToken).Forget();
@@ -142,12 +148,13 @@ namespace Spellmite
             Vector3 dir = point - origin;
             dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : transform.forward;
 
-            if (spell.MuzzleVfx != null) Destroy(Instantiate(spell.MuzzleVfx, origin, Quaternion.LookRotation(dir)), 2f);
+            if (spell.MuzzleVfx != null) Destroy(Instantiate(spell.MuzzleVfx, origin, Quaternion.LookRotation(dir), PracticeEffects), 2f);
 
             for (int i = 0; i < spell.Count; i++)
             {
                 float angle = spell.Count > 1 ? Mathf.Lerp(-0.5f, 0.5f, i / (spell.Count - 1f)) * spell.SpreadAngle : 0f;
-                SpellProjectile.Launch(spell, body.Health, fromPlayer, origin, Quaternion.AngleAxis(angle, Vector3.up) * dir, body.SpellDamageScale, target);
+                SpellProjectile.Launch(spell, body.Health, fromPlayer, origin, Quaternion.AngleAxis(angle, Vector3.up) * dir,
+                    body.SpellDamageScale, target, PracticeEffects, SpellHit);
             }
         }
 
@@ -158,15 +165,16 @@ namespace Spellmite
             if (spell.AreaVfx != null)
             {
                 var vfx = spell.BarrageVfxOnGround
-                    ? Instantiate(spell.AreaVfx, point, Quaternion.identity)
-                    : Instantiate(spell.AreaVfx, point + Vector3.up * spell.BarrageHeight, Quaternion.Euler(90f, 0f, 0f));
+                    ? Instantiate(spell.AreaVfx, point, Quaternion.identity, PracticeEffects)
+                    : Instantiate(spell.AreaVfx, point + Vector3.up * spell.BarrageHeight, Quaternion.Euler(90f, 0f, 0f), PracticeEffects);
                 Destroy(vfx, 8f);
             }
             await UniTask.Delay(TimeSpan.FromSeconds(spell.BarrageDelay), cancellationToken: token);
             for (int i = 0; i < spell.Count; i++)
             {
                 if (i > 0) await UniTask.Delay(TimeSpan.FromSeconds(spell.BarrageInterval), cancellationToken: token);
-                SpellProjectile.DamageArea(spell, body.Health, fromPlayer, point + Vector3.up * 0.5f, damageScale);
+                if (!isActiveAndEnabled) return;
+                SpellProjectile.DamageArea(spell, body.Health, fromPlayer, point + Vector3.up * 0.5f, damageScale, SpellHit);
             }
         }
 

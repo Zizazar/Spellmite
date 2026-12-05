@@ -23,6 +23,9 @@ namespace Spellmite
         private InputAction stolenCastAction;
         private readonly InputAction[] castActions = new InputAction[4];
 
+        internal bool PracticeMenuOpen { get; set; }
+        internal bool PracticeSlotOnly { get; set; }
+
         private void Awake()
         {
             var actions = InputSystem.actions;
@@ -40,7 +43,7 @@ namespace Spellmite
         private void Update()
         {
             // The pause menu has the cursor and the clicks; the body stands still meanwhile
-            if (PauseMenu.IsPaused)
+            if (PauseMenu.IsPaused || PracticeMenuOpen)
             {
                 parasite.SetInput(new ControlInput { Aim = viewCamera.transform.forward, AimOrigin = viewCamera.transform.position });
                 return;
@@ -76,11 +79,11 @@ namespace Spellmite
                 AimOrigin = cam.position,
                 Sprint = UpdateSprint(move, forward),
                 JumpPressed = jumpAction.WasPressedThisFrame(),
-                AttackPressed = allowButtons && attackAction.WasPressedThisFrame(),
-                LeapPressed = allowButtons && leapAction.WasPressedThisFrame(),
+                AttackPressed = allowButtons && !PracticeSlotOnly && attackAction.WasPressedThisFrame(),
+                LeapPressed = allowButtons && !PracticeSlotOnly && leapAction.WasPressedThisFrame(),
                 CastSlot = allowButtons ? ReadCastSlot() : 0,
                 CastTimeScale = castTimeScale,
-                StolenCastPressed = allowButtons && stolenCastAction.WasPressedThisFrame(),
+                StolenCastPressed = allowButtons && !PracticeSlotOnly && stolenCastAction.WasPressedThisFrame(),
             };
         }
 
@@ -103,7 +106,8 @@ namespace Spellmite
         // 1-based slot of the cast key pressed this frame, 0 = none
         private int ReadCastSlot()
         {
-            for (int i = 0; i < castActions.Length; i++)
+            int slotCount = PracticeSlotOnly ? 1 : castActions.Length;
+            for (int i = 0; i < slotCount; i++)
                 if (castActions[i].WasPressedThisFrame()) return i + 1;
             return 0;
         }

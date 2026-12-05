@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -24,18 +25,21 @@ namespace Spellmite
         private Health lockedTargetHealth;
         private float homingTurnRate;
         private GameObject vfx;
+        private Action<Health> onHit;
 
         // damageScale: multiplier on the spell's Damage (HostBody.DamageScale)
         public static void Launch(SpellData spell, Health owner, bool fromPlayer, Vector3 position, Vector3 direction,
-            float damageScale = 1f, Collider target = null)
+            float damageScale = 1f, Collider target = null, Transform effectsParent = null, Action<Health> onHit = null)
         {
             var rotation = Quaternion.LookRotation(direction);
             var projectile = new GameObject(spell.name).AddComponent<SpellProjectile>();
+            projectile.transform.SetParent(effectsParent, false);
             projectile.transform.SetPositionAndRotation(position, rotation);
             projectile.spell = spell;
             projectile.ownerHealth = owner;
             projectile.fromPlayer = fromPlayer;
             projectile.damageScale = damageScale;
+            projectile.onHit = onHit;
             projectile.velocity = direction * spell.Speed;
             projectile.dieTime = Time.time + spell.Lifetime;
             if (spell.ProjectileVfx != null) projectile.vfx = Instantiate(spell.ProjectileVfx, position, rotation, projectile.transform);
@@ -122,12 +126,12 @@ namespace Spellmite
 
         private void Explode(Vector3 point, Vector3 normal, Collider direct)
         {
-            if (spell.ImpactVfx != null) Destroy(Instantiate(spell.ImpactVfx, point, Quaternion.FromToRotation(Vector3.up, normal)), 5f);
+            if (spell.ImpactVfx != null) Destroy(Instantiate(spell.ImpactVfx, point, Quaternion.FromToRotation(Vector3.up, normal), transform.parent), 5f);
 
             damaged.Clear();
             var directHealth = direct.GetComponentInParent<Health>();
-            if (directHealth != null) Damage(spell, directHealth, fromPlayer, point, velocity, damageScale);
-            if (spell.SplashRadius > 0f) Splash(spell, ownerHealth, fromPlayer, point, velocity, damageScale);
+            if (directHealth != null) Damage(spell, directHealth, fromPlayer, point, velocity, damageScale, onHit);
+            if (spell.SplashRadius > 0f) Splash(spell, ownerHealth, fromPlayer, point, velocity, damageScale, onHit);
             BurnableCrate.IgniteAround(spell, point);
             // Plain hits shake a little too
             BodyCamera.ShakeExplosion(point, Mathf.Max(spell.SplashRadius, 0.5f));
@@ -136,26 +140,30 @@ namespace Spellmite
         }
 
         // Every enemy of the caster within the spell's SplashRadius of the point. Area spells (Nova, Barrage) hit with this
-        public static void DamageArea(SpellData spell, Health owner, bool fromPlayer, Vector3 point, float damageScale = 1f)
+        public static void DamageArea(SpellData spell, Health owner, bool fromPlayer, Vector3 point,
+            float damageScale = 1f, Action<Health> onHit = null)
         {
             damaged.Clear();
-            Splash(spell, owner, fromPlayer, point, Vector3.zero, damageScale);
+            Splash(spell, owner, fromPlayer, point, Vector3.zero, damageScale, onHit);
             BurnableCrate.IgniteAround(spell, point);
             BodyCamera.ShakeExplosion(point, spell.SplashRadius);
         }
 
-        private static void Splash(SpellData spell, Health owner, bool fromPlayer, Vector3 point, Vector3 pushFallback, float damageScale)
+        private static void Splash(SpellData spell, Health owner, bool fromPlayer, Vector3 point, Vector3 pushFallback,
+            float damageScale, Action<Health> onHit)
         {
             int count = Physics.OverlapSphereNonAlloc(point, spell.SplashRadius, overlapBuffer, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 var health = overlapBuffer[i].GetComponentInParent<Health>();
-                if (health != null && CanHit(overlapBuffer[i], owner, fromPlayer)) Damage(spell, health, fromPlayer, point, pushFallback, damageScale);
+                if (health != null && CanHit(overlapBuffer[i], owner, fromPlayer))
+                    Damage(spell, health, fromPlayer, point, pushFallback, damageScale, onHit);
             }
         }
 
         // pushFallback: knockback direction when the target stands right on the point
-        private static void Damage(SpellData spell, Health target, bool fromPlayer, Vector3 point, Vector3 pushFallback, float damageScale)
+        private static void Damage(SpellData spell, Health target, bool fromPlayer, Vector3 point, Vector3 pushFallback,
+            float damageScale, Action<Health> onHit)
         {
             if (target.Invulnerable || !damaged.Add(target)) return;
 
@@ -164,6 +172,7 @@ namespace Spellmite
             target.TakeDamage(spell.Damage * damageScale, (away.normalized + Vector3.up * 0.4f) * spell.Knockback, fromPlayer);
 
             if (spell.HitBuff != null && target.TryGetComponent(out BuffHolder buffs)) buffs.Apply(spell.HitBuff, fromPlayer);
+            onHit?.Invoke(target);
         }
 
         // Enemy of the caster closest to the flight direction
@@ -189,7 +198,7 @@ namespace Spellmite
         {
             if (vfx != null)
             {
-                vfx.transform.SetParent(null);
+                vfx.transform.SetParent(transform.parent);
                 foreach (var particles in vfx.GetComponentsInChildren<ParticleSystem>())
                     particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
                 Destroy(vfx, 2f);
