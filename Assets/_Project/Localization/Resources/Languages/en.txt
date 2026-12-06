@@ -151,3 +151,11 @@ lab.field.duration=Effect duration (s)
 lab.field.speedMult=Movement speed multiplier
 lab.field.damageMult=Damage taken multiplier
 lab.field.tick=HP per tick (+ heal, − damage)
+
+multiplayer.host=Host
+multiplayer.join=Join
+multiplayer.disconnect=Disconnect
+multiplayer.disconnected=Disconnected
+multiplayer.connecting=Connecting…
+multiplayer.connected=Connected
+multiplayer.connection_failed=Connection failed

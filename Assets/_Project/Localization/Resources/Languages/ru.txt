@@ -152,3 +152,11 @@ lab.field.duration=Длительность эффекта (с)
 lab.field.speedMult=Множитель скорости движения
 lab.field.damageMult=Множитель входящего урона
 lab.field.tick=HP за тик (+ лечение, − урон)
+
+multiplayer.host=Создать
+multiplayer.join=Подключиться
+multiplayer.disconnect=Отключиться
+multiplayer.disconnected=Нет соединения
+multiplayer.connecting=Подключение…
+multiplayer.connected=Подключено
+multiplayer.connection_failed=Ошибка подключения
